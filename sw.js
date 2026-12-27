@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='0.4.0';
+const VERSION='0.5.0';
 const PREFIX='hakase-travel-manager-'+self.registration.scope+'-';
 const CACHE=PREFIX+VERSION;
 const ASSETS=['./','./index.html','./styles.css','./model.js','./calendar.js','./updater.js','./app.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];

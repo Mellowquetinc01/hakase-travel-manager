@@ -3,9 +3,15 @@
   'use strict';
   const zoneOptions=[...new Set(['Asia/Tokyo','Europe/Madrid','UTC',...(Intl.supportedValuesOf?.('timeZone')||[]),'その他・現地時間'])];
   const flightZones=zoneOptions.filter(z=>z!=='その他・現地時間');
+  const transportFields=[
+    ['transport','交通手段','select',false,['指定なし','電車','新幹線','地下鉄','バス','飛行機','船・フェリー','車・レンタカー','タクシー','徒歩','自転車','その他']],
+    ['departure','出発地・駅・バス停・空港','text'],
+    ['arrival','到着地・駅・バス停・空港','text'],
+    ['service','路線・便名・列車番号（任意）','text']
+  ];
   const sections={
     flights:{label:'航空券',icon:'✈️',check:false,fields:[['title','航空会社・便名','text',true],['direction','区分','select',false,['往路','復路','その他']],['from','出発空港','text',true],['to','到着空港','text',true],['date','出発日','date',true],['time','出発時刻（任意）','time'],['zone','出発地のタイムゾーン','select',false,flightZones],['endDate','到着日','date',true],['endTime','到着時刻（任意）','time'],['endZone','到着地のタイムゾーン','select',false,flightZones],['reference','予約番号（任意）','text'],['seat','座席','text'],['baggage','手荷物・預け荷物','text'],['notes','ターミナル・メモ','textarea']]},
-    events:{label:'日程',icon:'📅',check:false,fields:[['title','予定名','text',true],['date','開始日','date',true],['time','開始時刻','time'],['zone','開始の現地時間','select',false,zoneOptions],['endDate','終了日（任意）','date'],['endTime','終了時刻','time'],['endZone','終了の現地時間','select',false,zoneOptions],['place','場所・移動先','text'],['notes','メモ・予約情報','textarea']]},
+    events:{label:'日程',icon:'📅',check:false,fields:[['title','予定名','text',true],['date','開始・出発日','date',true],['time','開始・出発時刻','time'],['zone','開始・出発地の現地時間','select',false,zoneOptions],['endDate','終了・到着日（同日の場合は省略可）','date'],['endTime','終了・到着時刻','time'],['endZone','終了・到着地の現地時間','select',false,zoneOptions],['place','場所・移動先','text'],...transportFields,['notes','メモ・予約情報','textarea']]},
     stays:{label:'滞在先',icon:'🏨',check:false,fields:[['title','宿泊先名','text',true],['date','チェックイン日','date',true],['endDate','チェックアウト日','date'],['place','住所','text'],['reference','予約番号・連絡先','text'],['notes','メモ','textarea']]},
     tasks:{label:'やること',icon:'✅',check:true,fields:[['title','やること','text',true],['date','期限（任意）','date'],['place','場所','text'],['priority','優先度','select',false,['普通','高','低']],['notes','メモ','textarea']]},
     shopping:{label:'買うもの',icon:'🛍️',check:true,fields:[['title','品名','text',true],['quantity','数量・サイズ','text'],['place','購入場所','text'],['price','予算（任意）','number'],['currency','通貨','select',false,['JPY','EUR','USD','GBP','その他']],['notes','メモ','textarea']]},
@@ -27,9 +33,10 @@
       if(val&&type==='number'&&(!/^\d+(\.\d{1,2})?$/.test(val)||!Number.isFinite(Number(val))||Number(val)>1e12))throw Error(label+'は0以上、小数2桁以内で入力してください。');
     }
   }
-  function validateItem(key,item){
+  function validateItem(key,item,version=3){
     if(!sections[key]||!isObj(item)||!idOK(item.id)||typeof item.done!=='boolean')throw Error('項目の形式が不正です。');
-    fieldsValid(item,sections[key].fields);
+    const fields=key==='events'&&version<3?sections[key].fields.filter(f=>!transportFields.includes(f)):sections[key].fields;
+    fieldsValid(item,fields);
     if(['events','flights'].includes(key)&&item.time&&item.zone!=='その他・現地時間'&&eventInstant(item.date,item.time,item.zone)===null)throw Error('開始時刻が指定したタイムゾーンに存在しません。');
     if(['events','flights'].includes(key)&&item.endDate&&item.endTime&&item.endZone!=='その他・現地時間'&&eventInstant(item.endDate,item.endTime,item.endZone)===null)throw Error('終了時刻が指定したタイムゾーンに存在しません。');
     if(['events','flights'].includes(key)&&item.endTime&&!item.endDate)throw Error('終了時刻を入力する場合は終了日も必要です。');
@@ -41,29 +48,34 @@
     if(key==='stays'&&item.endDate&&item.endDate<item.date)throw Error('チェックアウト日はチェックイン日以降にしてください。');
     return item;
   }
-  function validateTrip(trip,requiredKeys=keys){
+  function validateTrip(trip,requiredKeys=keys,version=3){
     if(!isObj(trip)||!idOK(trip.id)||!isObj(trip.items))throw Error('旅行データの形式が不正です。');
     fieldsValid(trip,tripFields);if(trip.start&&trip.end&&trip.end<trip.start)throw Error('帰着日は出発日以降にしてください。');
-    for(const key of requiredKeys){const a=trip.items[key];if(!Array.isArray(a))throw Error('リストの形式が不正です。');const ids=new Set();for(const item of a){validateItem(key,item);if(ids.has(item.id))throw Error('項目IDが重複しています。');ids.add(item.id);}}
+    for(const key of requiredKeys){const a=trip.items[key];if(!Array.isArray(a))throw Error('リストの形式が不正です。');const ids=new Set();for(const item of a){validateItem(key,item,version);if(ids.has(item.id))throw Error('項目IDが重複しています。');ids.add(item.id);}}
     return trip;
   }
   function validateStateVersion(s,version,requiredKeys){
     if(!isObj(s)||s.version!==version||!Array.isArray(s.trips))throw Error('対応していないバックアップ形式です。');
-    const ids=new Set();for(const t of s.trips){validateTrip(t,requiredKeys);if(ids.has(t.id))throw Error('旅行IDが重複しています。');ids.add(t.id);}
+    const ids=new Set();for(const t of s.trips){validateTrip(t,requiredKeys,version);if(ids.has(t.id))throw Error('旅行IDが重複しています。');ids.add(t.id);}
     if(s.trips.length?!ids.has(s.activeTripId):s.activeTripId!==null)throw Error('選択中の旅行IDが不正です。');return s;
   }
-  const validateState=s=>validateStateVersion(s,2,keys);
+  const validateState=s=>validateStateVersion(s,3,keys);
   function migrateState(s){
-    if(s?.version===1){
-      validateStateVersion(s,1,keys.filter(k=>k!=='flights'));
+    if(s?.version===1||s?.version===2){
+      validateStateVersion(s,s.version,s.version===1?keys.filter(k=>k!=='flights'):keys);
       const next=clone(s);
-      for(const t of next.trips)if(!Object.hasOwn(t.items,'flights'))t.items.flights=[];
-      next.version=2;
+      for(const t of next.trips){
+        if(!Object.hasOwn(t.items,'flights'))t.items.flights=[];
+        for(const event of t.items.events)for(const [key,,, ,choices] of transportFields){
+          if(!Object.hasOwn(event,key))event[key]=choices?choices[0]:'';
+        }
+      }
+      next.version=3;
       return validateState(next);
     }
     return validateState(s);
   }
-  const blankState=()=>({version:2,activeTripId:null,trips:[]});
+  const blankState=()=>({version:3,activeTripId:null,trips:[]});
   const uid=()=>globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const createTrip=(values,id=uid())=>validateTrip({id,...values,items:Object.fromEntries(keys.map(k=>[k,[]]))});
   const activeTrip=s=>s.trips.find(t=>t.id===s.activeTripId)||null;
@@ -111,6 +123,9 @@
     if(t.end){const d=dayDiff(t.end,now);return d>0?'帰着予定日まであと '+d+' 日':d===0?'帰着予定日です！':'旅行終了';}
     return back?'帰国便は出発済み':depart||arrive?'帰国便または帰着日を設定してください':'旅行期間を設定できます';
   }
-  const api={sections,keys,tripFields,validateItem,validateTrip,validateState,migrateState,blankState,uid,createTrip,activeTrip,clone,eventInstant,sorted,progress,dayDiff,dayDiffInZone,tripCountdown};
+  function normalizeEvent(values){
+    return values.endTime&&!values.endDate?{...values,endDate:values.date}:values;
+  }
+  const api={sections,keys,tripFields,normalizeEvent,validateItem,validateTrip,validateState,migrateState,blankState,uid,createTrip,activeTrip,clone,eventInstant,sorted,progress,dayDiff,dayDiffInZone,tripCountdown};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HTM=api;
 })(globalThis);

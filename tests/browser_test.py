@@ -16,12 +16,13 @@ with sync_playwright() as p:
     for label,title in sections:
         page.locator('.tile').filter(has_text=label).click();page.get_by_role('button',name='＋ 追加').click();page.locator('#field-title').fill(title)
         if label=='航空券':page.locator('#field-from').fill('BCN');page.locator('#field-to').fill('NRT');page.locator('#field-zone').select_option('Europe/Madrid');page.locator('#field-endZone').select_option('Asia/Tokyo');page.locator('#field-endDate').fill('2027-01-04')
-        if label=='日程':page.locator('#field-time').fill('14:00');page.locator('#field-zone').select_option('Europe/Madrid');page.locator('#field-endDate').fill('2027-01-04');page.locator('#field-endTime').fill('11:00')
+        if label=='日程':page.locator('#field-time').fill('14:00');page.locator('#field-zone').select_option('Europe/Madrid');page.locator('#field-endDate').fill('2027-01-04');page.locator('#field-endTime').fill('11:00');page.locator('#field-transport').select_option('電車');page.locator('#field-departure').fill('東京駅');page.locator('#field-arrival').fill('京都駅');page.locator('#field-service').fill('JR')
         page.get_by_role('button',name='保存',exact=True).click();expect(page.get_by_role('heading',name=title)).to_be_visible()
         if label in ['やること','買うもの','持ち物','書類']:
             page.get_by_role('checkbox',name=title+' 完了').check();expect(page.get_by_role('checkbox',name=title+' 完了')).to_be_checked()
         page.get_by_role('button',name=title+' を編集').click();page.locator('#field-notes').fill('<script>plain text</script>');page.get_by_role('button',name='保存',exact=True).click();expect(page.get_by_text('<script>plain text</script>',exact=True)).to_be_visible()
         page.get_by_role('button',name='戻る').click()
+    page.locator('.tile').filter(has_text='日程').click();expect(page.get_by_text('東京駅 → 京都駅',exact=False)).to_be_visible();page.get_by_role('button',name='戻る').click()
     page.screenshot(path='htm-home-preview.png',full_page=True)
     page.get_by_role('button',name='カレンダーを見る').click()
     expect(page.get_by_role('heading',name='2027年 1月')).to_be_visible()
@@ -36,7 +37,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='戻る').click()
     page.locator('.tile').filter(has_text='やること').click();page.get_by_role('searchbox').fill('不存在');expect(page.get_by_text('条件に一致する項目がありません。')).to_be_visible();page.get_by_role('searchbox').fill('');page.get_by_label('完了状況').select_option('open');expect(page.get_by_text('条件に一致する項目がありません。')).to_be_visible();page.get_by_label('完了状況').select_option('done');expect(page.get_by_role('heading',name='市役所')).to_be_visible()
     page.get_by_role('button',name='設定',exact=True).click()
-    page.locator('#check-update').click();expect(page.get_by_text('現在は最新バージョン（v0.4.0）です。')).to_be_visible(timeout=35000)
+    page.locator('#check-update').click();expect(page.get_by_text('現在は最新バージョン（v0.5.0）です。')).to_be_visible(timeout=35000)
     with page.expect_download() as dl:page.get_by_role('button',name='↓ バックアップを書き出す').click()
     backup=Path(dl.value.path()).read_bytes();assert len(json.loads(backup)['trips'][0]['items'])==7
     page.get_by_role('button',name='戻る').click();page.get_by_role('button',name='旅行を切り替える').click();page.get_by_role('button',name='＋ 新規旅行').click();page.locator('#field-title').fill('旅行2');page.get_by_role('button',name='保存',exact=True).click();expect(page.get_by_role('heading',name='旅行2')).to_be_visible();page.locator('.tile').filter(has_text='日程').click();expect(page.get_by_text('まだ項目がありません。')).to_be_visible()
