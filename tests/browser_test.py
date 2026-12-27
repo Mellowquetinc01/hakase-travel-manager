@@ -23,6 +23,17 @@ with sync_playwright() as p:
         page.get_by_role('button',name=title+' を編集').click();page.locator('#field-notes').fill('<script>plain text</script>');page.get_by_role('button',name='保存',exact=True).click();expect(page.get_by_text('<script>plain text</script>',exact=True)).to_be_visible()
         page.get_by_role('button',name='戻る').click()
     page.screenshot(path='htm-home-preview.png',full_page=True)
+    page.get_by_role('button',name='カレンダーを見る').click()
+    expect(page.get_by_role('heading',name='2027年 1月')).to_be_visible()
+    expect(page.locator('.calendar-band.cal-flights').first).to_be_visible()
+    expect(page.locator('.calendar-band.cal-stays').first).to_be_visible()
+    page.get_by_role('button',name='2027-01-04',exact=True).click()
+    expect(page.locator('.calendar-detail.detail-flights')).to_contain_text('Test flight')
+    page.get_by_role('button',name='次の月').click();expect(page.get_by_role('heading',name='2027年 2月')).to_be_visible()
+    page.get_by_role('button',name='前の月').click();expect(page.get_by_role('heading',name='2027年 1月')).to_be_visible()
+    page.get_by_role('button',name='2027-01-04',exact=True).click()
+    page.screenshot(path='htm-calendar-preview.png',full_page=True)
+    page.get_by_role('button',name='戻る').click()
     page.locator('.tile').filter(has_text='やること').click();page.get_by_role('searchbox').fill('不存在');expect(page.get_by_text('条件に一致する項目がありません。')).to_be_visible();page.get_by_role('searchbox').fill('');page.get_by_label('完了状況').select_option('open');expect(page.get_by_text('条件に一致する項目がありません。')).to_be_visible();page.get_by_label('完了状況').select_option('done');expect(page.get_by_role('heading',name='市役所')).to_be_visible()
     page.get_by_role('button',name='設定',exact=True).click()
     with page.expect_download() as dl:page.get_by_role('button',name='↓ バックアップを書き出す').click()
@@ -30,6 +41,6 @@ with sync_playwright() as p:
     page.get_by_role('button',name='戻る').click();page.get_by_role('button',name='旅行を切り替える').click();page.get_by_role('button',name='＋ 新規旅行').click();page.locator('#field-title').fill('旅行2');page.get_by_role('button',name='保存',exact=True).click();expect(page.get_by_role('heading',name='旅行2')).to_be_visible();page.locator('.tile').filter(has_text='日程').click();expect(page.get_by_text('まだ項目がありません。')).to_be_visible()
     page.get_by_role('button',name='設定',exact=True).click();page.locator('#import-file').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'{"version":999}'});expect(page.get_by_text('復元できませんでした。',exact=False)).to_be_visible();assert len(page.evaluate('JSON.parse(localStorage.getItem("hakase-travel-manager-v1")).trips'))==2
     page.locator('#import-file').set_input_files({'name':'backup.json','mimeType':'application/json','buffer':backup});expect(page.get_by_role('heading',name='日本一時帰国')).to_be_visible();assert len(page.evaluate('JSON.parse(localStorage.getItem("hakase-travel-manager-v1")).trips'))==1
-    ctx.set_offline(True);page.reload();expect(page.get_by_role('heading',name='日本一時帰国')).to_be_visible();page.locator('.tile').filter(has_text='持ち物').click();expect(page.get_by_role('checkbox',name='充電器 完了')).to_be_checked();page.get_by_role('checkbox',name='充電器 完了').uncheck();page.reload();page.locator('.tile').filter(has_text='持ち物').click();expect(page.get_by_role('checkbox',name='充電器 完了')).not_to_be_checked();page.get_by_role('button',name='充電器 を編集').click();page.get_by_role('button',name='この項目を削除').click();expect(page.get_by_text('まだ項目がありません。')).to_be_visible();assert not errors,errors
-    print('PASS: all seven sections, edit, checklist, search/filter, backup, trip isolation, invalid import, restore, offline reload/edit/delete; no page errors')
+    ctx.set_offline(True);page.reload();expect(page.get_by_role('heading',name='日本一時帰国')).to_be_visible();page.get_by_role('button',name='カレンダーを見る').click();expect(page.locator('.calendar-band.cal-flights').first).to_be_visible();page.get_by_role('button',name='戻る').click();page.locator('.tile').filter(has_text='持ち物').click();expect(page.get_by_role('checkbox',name='充電器 完了')).to_be_checked();page.get_by_role('checkbox',name='充電器 完了').uncheck();page.reload();page.locator('.tile').filter(has_text='持ち物').click();expect(page.get_by_role('checkbox',name='充電器 完了')).not_to_be_checked();page.get_by_role('button',name='充電器 を編集').click();page.get_by_role('button',name='この項目を削除').click();expect(page.get_by_text('まだ項目がありません。')).to_be_visible();assert not errors,errors
+    print('PASS: all seven sections, calendar, edit, checklist, search/filter, backup, trip isolation, invalid import, restore, offline reload/edit/delete; no page errors')
     browser.close()
