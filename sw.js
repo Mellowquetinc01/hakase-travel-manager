@@ -1,6 +1,6 @@
 'use strict';
 const PREFIX='hakase-travel-manager-'+self.registration.scope+'-';
-const CACHE=PREFIX+'0.1.0';
+const CACHE=PREFIX+'0.2.0';
 const ASSETS=['./','./index.html','./styles.css','./model.js','./app.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
