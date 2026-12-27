@@ -1,5 +1,7 @@
 'use strict';
 const M=globalThis.HTM;
+const APP_VERSION='0.4.0';
+let updating=false,registrationPromise=null;
 const STORE='hakase-travel-manager-v1';
 const $=id=>document.getElementById(id);
 const main=$('main'),nav=$('nav'),dialog=$('editor'),form=$('edit-form');
@@ -73,10 +75,25 @@ function exportBackup(){let raw;try{raw=loadError?localStorage.getItem(STORE):JS
 $('import-file').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>5*1024*1024)throw Error('ファイルが5MBを超えています。');const next=M.migrateState(JSON.parse(await file.text()));if(!confirm(`バックアップ（${next.trips.length}件の旅行）を復元しますか？現在の全データを置き換えます。必要なら先に書き出してください。`))return;if(commit(next)){go(next.trips.length?'home':'trips');notify('バックアップを復元しました。');}}catch(err){notify('復元できませんでした。現在のデータは変更されていません。 '+err.message,true);}});
 let installEvent=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;if(page==='settings')render();});window.addEventListener('appinstalled',()=>{installEvent=null;if(page==='settings')render();});
 function renderSettings(){main.append(head('設定',trip()?'home':'trips'),el('section',{class:'panel'},el('h2',{},'データ管理'),el('p',{class:'muted'},'旅行データはこのブラウザ・端末内に保存されます。端末変更やブラウザデータ削除の前に書き出してください。'),el('div',{class:'setting-buttons'},button('↓ バックアップを書き出す',exportBackup),button('↑ バックアップを復元する',()=>$('import-file').click())),el('p',{class:'muted'},'バックアップは暗号化されていません。第三者に渡さず、安全な場所で保管してください。復元は全データの置き換えです。')));
- const install=el('section',{class:'panel'},el('h2',{},'ホーム画面・オフライン'),el('p',{class:'muted',id:'offline-info'},'オフライン準備状態を確認中…'),el('p',{class:'muted'},'Chromeのメニューから「ホーム画面に追加」または「アプリをインストール」を選択できます。'));if(installEvent)install.append(button('アプリをインストール',async()=>{const ev=installEvent;installEvent=null;await ev.prompt();render();},'primary'));if(navigator.storage?.persist)install.append(button('端末内データの永続保存を申請',async()=>{try{const ok=await navigator.storage.persist();notify(ok?'永続保存が許可されました。バックアップも引き続き必要です。':'永続保存は許可されませんでした。バックアップを利用してください。');}catch{notify('永続保存を申請できませんでした。',true);}}));main.append(install,el('p',{class:'muted'},'HAKASE Travel Manager v0.3.0 · データ同期なし'));updateOffline();}
+ const install=el('section',{class:'panel'},el('h2',{},'ホーム画面・オフライン'),el('p',{class:'muted',id:'offline-info'},'オフライン準備状態を確認中…'),el('p',{class:'muted'},'Chromeのメニューから「ホーム画面に追加」または「アプリをインストール」を選択できます。'));if(installEvent)install.append(button('アプリをインストール',async()=>{const ev=installEvent;installEvent=null;await ev.prompt();render();},'primary'));if(navigator.storage?.persist)install.append(button('端末内データの永続保存を申請',async()=>{try{const ok=await navigator.storage.persist();notify(ok?'永続保存が許可されました。バックアップも引き続き必要です。':'永続保存は許可されませんでした。バックアップを利用してください。');}catch{notify('永続保存を申請できませんでした。',true);}}));main.append(install,el('section',{class:'panel'},el('h2',{},'アプリの更新'),el('p',{class:'muted'},'現在のバージョン：v'+APP_VERSION),el('p',{class:'muted'},'インターネットに接続して更新を確認できます。旅行データは削除されません。'),el('div',{class:'setting-buttons'},button(updating?'更新を確認中…':'↻ アップデートを確認・適用',checkAppUpdate,'primary',{id:'check-update',disabled:updating}))),el('p',{class:'muted'},'HAKASE Travel Manager v'+APP_VERSION+' · データ同期なし'));updateOffline();}
+async function checkAppUpdate(){
+  if(updating)return;
+  if(!registrationPromise){notify('このブラウザではアプリを更新できません。',true);return;}
+  if(navigator.onLine===false){notify('インターネットに接続してから更新してください。',true);return;}
+  updating=true;const b=$('check-update');if(b){b.disabled=true;b.textContent='更新を確認中…';}notify('更新を確認しています…');
+  try{
+    const reg=await registrationPromise;if(!reg)throw Error('アプリの準備が完了していません。');
+    const result=await globalThis.HTMUpdater.checkUpdate(reg,navigator.serviceWorker,APP_VERSION);
+    if(result.updated){
+      if(page==='settings'&&!dialog.open){location.reload();return;}
+      notify('新版の準備ができました。編集を保存して、設定から再度更新してください。');
+    }else notify('現在は最新バージョン（v'+result.version+'）です。');
+  }catch(err){notify('更新を完了できませんでした。旅行データはそのままです。 '+err.message,true);}
+  finally{updating=false;const b=$('check-update');if(b){b.disabled=false;b.textContent='↻ アップデートを確認・適用';}}
+}
 function refreshCountdown(){const n=$('trip-countdown');if(n&&trip())n.textContent=M.tripCountdown(trip());}
 setInterval(refreshCountdown,60000);document.addEventListener('visibilitychange',refreshCountdown);
 function updateOffline(){const info=$('offline-info');if(info)info.textContent=navigator.serviceWorker?.controller?'オフライン用ファイルの準備済み。機内モードで再起動して確認してください。':'オフライン準備未確認。HTTPSまたはlocalhostで開き、一度再読み込みしてください。';}
 $('settings').onclick=()=>go('settings');nav.addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)go(b.dataset.page);});
-if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('controllerchange',updateOffline);navigator.serviceWorker.register('./sw.js').then(updateOffline).catch(()=>{updateOffline();notify('オフライン準備に失敗しました。HTTPSで開いてください。',true);});}
+if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('controllerchange',updateOffline);registrationPromise=navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{updateOffline();return reg;}).catch(()=>{updateOffline();notify('オフライン準備に失敗しました。HTTPSで開いてください。',true);return null;});}
 render();

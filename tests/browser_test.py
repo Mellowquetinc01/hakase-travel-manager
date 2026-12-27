@@ -36,6 +36,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='戻る').click()
     page.locator('.tile').filter(has_text='やること').click();page.get_by_role('searchbox').fill('不存在');expect(page.get_by_text('条件に一致する項目がありません。')).to_be_visible();page.get_by_role('searchbox').fill('');page.get_by_label('完了状況').select_option('open');expect(page.get_by_text('条件に一致する項目がありません。')).to_be_visible();page.get_by_label('完了状況').select_option('done');expect(page.get_by_role('heading',name='市役所')).to_be_visible()
     page.get_by_role('button',name='設定',exact=True).click()
+    page.locator('#check-update').click();expect(page.get_by_text('現在は最新バージョン（v0.4.0）です。')).to_be_visible(timeout=35000)
     with page.expect_download() as dl:page.get_by_role('button',name='↓ バックアップを書き出す').click()
     backup=Path(dl.value.path()).read_bytes();assert len(json.loads(backup)['trips'][0]['items'])==7
     page.get_by_role('button',name='戻る').click();page.get_by_role('button',name='旅行を切り替える').click();page.get_by_role('button',name='＋ 新規旅行').click();page.locator('#field-title').fill('旅行2');page.get_by_role('button',name='保存',exact=True).click();expect(page.get_by_role('heading',name='旅行2')).to_be_visible();page.locator('.tile').filter(has_text='日程').click();expect(page.get_by_text('まだ項目がありません。')).to_be_visible()
